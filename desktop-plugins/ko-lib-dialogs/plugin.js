@@ -4,8 +4,11 @@
 //   page), directory (agent directory / add-section dialog), entry
 //   (settingsHome), job-state (chatItems pane), page-frame-copy (page frame
 //   descriptions), light-portal-connect (lightSetup connect dialog),
-//   hidden-agent-copy (agentSettings + hiddenAgent), use-status-snapshot
-//   (settingsNavigation).
+// hidden-agent-copy (agentSettings + hiddenAgent), use-status-snapshot
+// (settingsNavigation), plus the short shared labels (Close, All, Try again,
+// Models, Tools, Connections, Behavior, Connected, "See all {0}",
+// "{0} selected") that ko-connections only applies inside its page container,
+// using the same Korean wording as ko-connections.
 // The agent-dialogs chunk (agentOverview / overviewActions) is already owned by
 // the installed ko-agent-profile plugin, so none of its strings live here.
 //
@@ -263,7 +266,17 @@ export const LIB_LABELS = Object.freeze({
   'Chats & History': '대화와 기록',
   'About & Updates': '정보와 업데이트',
   'Agent settings': '에이전트 설정',
-  'Model, safety, memory and more, per agent': '에이전트별 모델, 안전, 메모리 등'
+  'Model, safety, memory and more, per agent': '에이전트별 모델, 안전, 메모리 등',
+
+  // ---- short shared labels (same Korean as ko-connections) ----
+  Close: '닫기',
+  All: '전체',
+  'Try again': '다시 시도',
+  Models: '모델',
+  Tools: '도구',
+  Connections: '연결',
+  Behavior: '동작',
+  Connected: '연결됨'
 })
 
 const LABELS = new Map(Object.entries(LIB_LABELS))
@@ -315,11 +328,15 @@ const TEMPLATES = [
   {
     re: /^Copy (--[\w-]+|[A-Za-z][\w.-]*)$/,
     format: m => `${m[1]} 복사`
-  }
+  },
+  // sections.seeAll: "See all 7" — a count only, so "See all files" stays put.
+  { re: /^See all (\d+)$/, format: m => `${m[1]}개 모두 보기` },
+  // filters.selectedCount: "3 selected"
+  { re: /^(\d+) selected$/, format: m => `${m[1]}개 선택됨` }
 ]
 
 // Cheap pre-filter for text-node mutations: only these shapes can match.
-const PREFIX = /^(?:\d|Page \d|Copy |Nothing here matches |.+ · From “)/
+const PREFIX = /^(?:\d|Page \d|See all \d|Copy |Nothing here matches |.+ · From “)/
 
 function templateKorean(core) {
   if (!core || !PREFIX.test(core)) return null

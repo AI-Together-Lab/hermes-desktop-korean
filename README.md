@@ -1,8 +1,8 @@
 # Hermes Agent 데스크톱 한국어 UI 오버레이
 
-Korean UI overlay for the Hermes Agent desktop app — one YAML locale overlay + 7 small desktop plugins.
+Korean UI overlay for the Hermes Agent desktop app — one YAML locale overlay + a set of small desktop plugins.
 
-Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하지 않습니다. 이 저장소는 앱을 수정하지 않고, 앱이 읽는 로캘 오버레이 파일 하나(`locales/ko.desktop.yaml`)와 앱이 직접 읽지 못하는 나머지 문구를 화면에서 바꿔 주는 데스크톱 플러그인 7개(`desktop-plugins/ko-*`)로 한국어 UI를 적용합니다.
+Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하지 않습니다. 이 저장소는 앱을 수정하지 않고, 앱이 읽는 로캘 오버레이 파일 하나(`locales/ko.desktop.yaml`)와 앱이 직접 읽지 못하는 나머지 문구를 화면에서 바꿔 주는 데스크톱 플러그인들(`desktop-plugins/ko-*`)로 한국어 UI를 적용합니다.
 
 ## 번역 범위
 
@@ -12,10 +12,14 @@ Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하�
 | `ko-agent-profile` | 에이전트 프로필 페이지 라벨 (앱 번들에 포함되어 YAML로 닿지 않는 문구) |
 | `ko-app-misc` | "This device" 배지, 채팅 입력창 자리표시자/제안 라벨, "Subagent Task Completed" 카드 제목 등 잔여 문구 |
 | `ko-bot-context-menu` | 봇/에이전트 컨텍스트 메뉴 항목 |
-| `ko-connections` | Connections 페이지(제목, 탭, 검색, 필터, 앱 카드, 시트/대화상자) |
+| `ko-connections` | Connections 페이지(제목, 탭, 검색, 필터, 앱 카드, 시트/대화상자)와 앱 설명 60개 |
+| `ko-data-main` | 데이터 화면 및 메인 번들의 남은 문구 |
 | `ko-model-switch-warning` | 모델 전환 경고 문구 |
 | `ko-settings-home` | 설정 홈 페이지(검색, 배너, 섹션 카드) |
 | `ko-sidebar-nav` | 좌측 사이드바의 Connections / Hermes Market / Notifications 행 라벨 |
+| `ko-voice-settings` | 에이전트 음성(Voice) 설정 페이지와 음성 관련 설정 메뉴 |
+| `ko-settings-pages` | 설정 일반·게이트웨이, 온보딩·첫 실행 안내, 자동 시작 안내, 기기 설정 |
+| `ko-lib-dialogs` | 라이브러리 모음, 대화상자, 디자인 시스템 안내, 상태 표시 문구 |
 
 앱 자체에 원래 한국어가 들어 있는 부분은 그대로 두고, 영어로만 표시되던 문구를 한국어로 바꾸는 방식입니다.
 
@@ -75,13 +79,8 @@ git clone https://github.com/AI-Together-Lab/hermes-desktop-korean.git && bash h
 
    ```text
    locales\ko.desktop.yaml                 ->  <HERMES_HOME>\locales\ko.desktop.yaml
-   desktop-plugins\ko-agent-profile\plugin.js        ->  <HERMES_HOME>\desktop-plugins\ko-agent-profile\plugin.js
-   desktop-plugins\ko-app-misc\plugin.js             ->  <HERMES_HOME>\desktop-plugins\ko-app-misc\plugin.js
-   desktop-plugins\ko-bot-context-menu\plugin.js     ->  <HERMES_HOME>\desktop-plugins\ko-bot-context-menu\plugin.js
-   desktop-plugins\ko-connections\plugin.js          ->  <HERMES_HOME>\desktop-plugins\ko-connections\plugin.js
-   desktop-plugins\ko-model-switch-warning\plugin.js ->  <HERMES_HOME>\desktop-plugins\ko-model-switch-warning\plugin.js
-   desktop-plugins\ko-settings-home\plugin.js        ->  <HERMES_HOME>\desktop-plugins\ko-settings-home\plugin.js
-   desktop-plugins\ko-sidebar-nav\plugin.js          ->  <HERMES_HOME>\desktop-plugins\ko-sidebar-nav\plugin.js
+   desktop-plugins\ko-*\plugin.js                    ->  <HERMES_HOME>\desktop-plugins\ko-*\plugin.js
+   (desktop-plugins 아래 ko-* 폴더에 plugin.js가 있으면 모두 복사)
    ```
 
 4. (선택) 언어를 `ko`로 설정합니다.
@@ -102,7 +101,7 @@ git clone https://github.com/AI-Together-Lab/hermes-desktop-korean.git && bash h
 | `install.sh` | `--hermes-home <경로>` | Hermes 홈 지정. 기본값은 `$HERMES_HOME`, 없으면 `~/.hermes` |
 | `install.sh` | `--source-dir <경로>` | 저장소 폴더 지정 |
 | `install.sh` | `--dry-run`, `-n` | 예정 작업만 출력 |
-| `uninstall.ps1` | `-HermesHome <경로>`, `-DryRun` | 오버레이 파일과 플러그인 폴더 7개 제거 (미리 보기 지원) |
+| `uninstall.ps1` | `-HermesHome <경로>`, `-DryRun` | 오버레이 파일과 `desktop-plugins\ko-*` 폴더 제거 (plugin.js가 있는 폴더를 자동 열거, 미리 보기 지원) |
 
 두 설치 스크립트 모두:
 
@@ -121,9 +120,13 @@ hermes-desktop-korean/
 │  ├─ ko-app-misc/
 │  ├─ ko-bot-context-menu/
 │  ├─ ko-connections/
+│  ├─ ko-data-main/
+│  ├─ ko-lib-dialogs/
 │  ├─ ko-model-switch-warning/
 │  ├─ ko-settings-home/
-│  └─ ko-sidebar-nav/
+│  ├─ ko-settings-pages/
+│  ├─ ko-sidebar-nav/
+│  └─ ko-voice-settings/
 ├─ install.ps1                 # Windows 설치 스크립트 (PowerShell 5.1+)
 ├─ install.sh                  # macOS/Linux 설치 스크립트 (bash)
 ├─ uninstall.ps1               # Windows 제거 스크립트
@@ -151,7 +154,7 @@ hermes-desktop-korean/
   powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
   ```
 
-  `locales\ko.desktop.yaml` 과 `desktop-plugins\ko-*` 폴더 7개를 삭제합니다. 설치 때 만든 `*.bak_*` 백업은 남겨 둡니다.
+  `locales\ko.desktop.yaml` 과 `desktop-plugins\ko-*` 폴더(plugin.js가 있는 폴더를 자동으로 찾아 모두 삭제)를 지웁니다. 설치 때 만든 `*.bak_*` 백업은 남겨 둡니다.
 - **제거 (macOS/Linux)**: `rm -f ~/.hermes/locales/ko.desktop.yaml && rm -rf ~/.hermes/desktop-plugins/ko-*`
 - 제거 후 앱을 완전히 재시작하세요. 원래 영어로 되돌리려면 `hermes config set display.language en` 을 실행합니다.
 

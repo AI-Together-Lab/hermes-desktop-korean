@@ -5,7 +5,8 @@
 
 .DESCRIPTION
     Hermes 홈 디렉터리에서 locales\ko.desktop.yaml 과
-    desktop-plugins\ko-* 폴더 7개를 삭제합니다.
+    desktop-plugins 아래의 ko-* 폴더(plugin.js가 있는 폴더)를 모두 삭제합니다.
+    플러그인 목록은 하드코딩하지 않고 대상 desktop-plugins 폴더를 그때그때 열거합니다.
     설치 시 만들어진 *.bak_* 백업 파일은 건드리지 않습니다.
 
 .PARAMETER HermesHome
@@ -36,16 +37,6 @@ function Write-Step {
 }
 function Write-Info { param([string]$Message) Write-Host $Message }
 function Write-WarnMsg { param([string]$Message) Write-Host ("[경고] " + $Message) -ForegroundColor Yellow }
-
-$KnownPlugins = @(
-    'ko-agent-profile',
-    'ko-app-misc',
-    'ko-bot-context-menu',
-    'ko-connections',
-    'ko-model-switch-warning',
-    'ko-settings-home',
-    'ko-sidebar-nav'
-)
 
 function Resolve-TargetHermesHome {
     param([string]$Explicit)
@@ -87,15 +78,26 @@ if (Test-Path -LiteralPath $targetLocale -PathType Leaf) {
     $missingItems += $targetLocale
 }
 
-foreach ($name in $KnownPlugins) {
-    $folder = Join-Path $targetPluginsDir $name
-    if (Test-Path -LiteralPath $folder -PathType Container) {
-        Write-Step "삭제 폴더: $folder"
-        if (-not $DryRun) { Remove-Item -LiteralPath $folder -Recurse -Force }
-        $removedItems += $folder
-    } else {
-        $missingItems += $folder
-    }
+# plugin.js 를 가진 ko-* 하위 폴더를 동적으로 열거합니다 (하드코딩된 목록 없음).
+$pluginFolders = @()
+if (Test-Path -LiteralPath $targetPluginsDir -PathType Container) {
+    $pluginFolders = @(
+        Get-ChildItem -LiteralPath $targetPluginsDir -Directory |
+            Where-Object { $_.Name -like 'ko-*' } |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'plugin.js') -PathType Leaf } |
+            Sort-Object Name
+    )
+}
+
+foreach ($dir in $pluginFolders) {
+    $folder = $dir.FullName
+    Write-Step "삭제 폴더: $folder"
+    if (-not $DryRun) { Remove-Item -LiteralPath $folder -Recurse -Force }
+    $removedItems += $folder
+}
+
+if ($pluginFolders.Count -eq 0) {
+    Write-Info ("desktop-plugins 아래에 plugin.js 를 가진 ko-* 폴더가 없습니다: " + $targetPluginsDir)
 }
 
 Write-Info ""
