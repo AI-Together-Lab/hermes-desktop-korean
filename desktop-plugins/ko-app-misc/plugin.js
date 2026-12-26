@@ -95,8 +95,31 @@ const EDITABLE = 'textarea, input, select, option, [contenteditable=""], [conten
 const UNTOUCHED = `script, style, noscript, template, ${EDITABLE}, ${CODE}, ${DIALOG}`
 const PLACEHOLDER_ATTRS = ['placeholder', 'aria-placeholder', 'data-placeholder']
 const PLACEHOLDER_HOST = PLACEHOLDER_ATTRS.map(a => `[${a}]`).join(', ')
+// Animated composer placeholder overlay: the phrase is rendered word-by-word
+// in spans, not as one text node or a placeholder attribute.
+const PORTAL_SLOT = '[data-slot="portal-composer-placeholder"]'
+const PORTAL_GROUP = '.portal-composer-placeholder-phrase'
+const PORTAL_WORD = '.portal-composer-placeholder-word'
 
 const SHOW_TEXT = 4 // NodeFilter.SHOW_TEXT
+
+function collapseText(value) {
+  return (value || '').replace(/\s+/g, ' ').trim()
+}
+
+// Split a translated phrase across the existing word spans. When the word
+// count and span count differ, the leading spans take one word each up to
+// n-1 and the last span carries the remainder.
+function portalWordSegments(phrase, count) {
+  if (!phrase || !count || count < 1) return null
+  if (count === 1) return [phrase]
+  const words = phrase.split(/\s+/).filter(Boolean)
+  if (!words.length) return null
+  const out = new Array(count).fill('')
+  for (let i = 0; i < count - 1; i++) out[i] = words[i] || ''
+  out[count - 1] = words.slice(count - 1).join(' ')
+  return out
+}
 
 function templateKorean(core) {
   if (!core || !TEMPLATE_PREFIX.test(core)) return null
@@ -161,8 +184,9 @@ export default {
 
     const isKorean = () => /^ko(?:-|$)/i.test(documentElement.lang)
 
-    let owned = new Map()      // text node -> { english, korean }
-    let ownedAttrs = new Map() // element -> Map(attr -> { english, korean })
+    let owned = new Map()       // text node -> { english, korean }
+    let ownedAttrs = new Map()  // element -> Map(attr -> { english, korean })
+    let ownedPortals = new Map() // group element -> { container, english, korean, spans }
     let active = false
     let timer = null
 
@@ -172,6 +196,8 @@ export default {
       if (!parent) return null
       if (parent.closest(UNTOUCHED)) return null
       if (parent.closest(SESSION_ROW)) return null
+      // Word spans inside the animated placeholder are managed per phrase.
+      if (parent.closest(PORTAL_SLOT)) return null
       return { transcript: !!parent.closest(TRANSCRIPT) }
     }
 
@@ -240,6 +266,118 @@ export default {
       } catch (e) { /* skip bad element */ }
     }
 
+    // Assign the Korean segment to every word span, marking one that lacks a
+    // separating whitespace text node with a trailing space so the spans'
+    // concatenated text stays the Korean phrase.
+    function portalSpanValue(span, base, isLast) {
+      let value = base
+      if (!isLast && value && !/\s$/.test(value)) {
+        try {
+          const next = span.nextSibling
+          const separated = !!next && next.nodeType === 3 && /\s/.test(next.data || '')
+          if (!separated) value += ' '
+        } catch (e) { /* keep value */ }
+      }
+      return value
+    }
+
+    function applyPortalEntry(entry) {
+      const n = entry.spans.length
+      for (let i = 0; i < n; i++) {
+        const rec = entry.spans[i]
+        try {
+          const value = portalSpanValue(rec.span, rec.base, i === n - 1)
+          rec.korean = value
+          if (rec.span.textContent !== value) rec.span.textContent = value
+        } catch (e) { /* skip bad span */ }
+      }
+    }
+
+    function restorePortalEntry(entry) {
+      for (const rec of entry.spans) {
+        try {
+          if (rec.span.textContent === rec.korean) rec.span.textContent = rec.original
+        } catch (e) { /* skip bad span */ }
+      }
+    }
+
+    function portalStateLegal(spans, entry) {
+      if (entry.spans.length !== spans.length) return false
+      for (let i = 0; i < spans.length; i++) {
+        const rec = entry.spans[i]
+        if (rec.span !== spans[i] || !rec.span.isConnected) return false
+        let current
+        try { current = rec.span.textContent } catch (e) { return false }
+        if (current !== rec.korean && current !== rec.original) return false
+      }
+      return true
+    }
+
+    // One phrase group: either a .portal-composer-placeholder-phrase wrapper
+    // or the slot container itself when the spans are direct children.
+    function translatePortalGroup(group, container) {
+      try {
+        if (!group || group.nodeType !== 1) return
+        const spans = Array.from(group.querySelectorAll(PORTAL_WORD))
+        if (!spans.length) return
+
+        const entry = ownedPortals.get(group)
+        if (entry) {
+          if (portalStateLegal(spans, entry)) {
+            applyPortalEntry(entry)
+            return
+          }
+          // The app replaced or mixed the phrase: restore what is still ours
+          // and evaluate the new content from scratch.
+          restorePortalEntry(entry)
+          ownedPortals.delete(group)
+        }
+
+        const text = collapseText(group.textContent)
+        if (!text) return
+        const korean = templateKorean(text)
+        if (!korean || korean === text) return
+        const segments = portalWordSegments(korean, spans.length)
+        if (!segments) return
+        const next = {
+          container,
+          english: text,
+          korean,
+          spans: spans.map((span, i) => {
+            let original = ''
+            try { original = span.textContent } catch (e) { /* skip */ }
+            return { span, original, base: segments[i], korean: segments[i] }
+          })
+        }
+        ownedPortals.set(group, next)
+        applyPortalEntry(next)
+      } catch (e) { /* skip bad portal group */ }
+    }
+
+    // Translate an animated composer placeholder slot (container or a node
+    // inside one). Attributes and classes are left untouched.
+    function translatePortal(el) {
+      try {
+        if (!el || el.nodeType !== 1) return
+        let host = el
+        if (typeof el.matches !== 'function' || !el.matches(PORTAL_SLOT)) {
+          host = typeof el.closest === 'function' ? el.closest(PORTAL_SLOT) : null
+          if (!host) return
+        }
+        try {
+          if (host.closest(DIALOG)) return
+        } catch (e) { return }
+        let groups
+        try {
+          const phrases = host.querySelectorAll(PORTAL_GROUP)
+          groups = phrases.length ? Array.from(phrases) : [host]
+        } catch (e) { groups = [host] }
+        for (const group of groups) {
+          try { translatePortalGroup(group, host) } catch (e) { /* skip bad group */ }
+        }
+      } catch (e) { /* skip bad portal */ }
+    }
+
     // Walk a subtree once: text nodes then placeholder-bearing elements.
     function walkInto(root) {
       try {
@@ -258,6 +396,10 @@ export default {
             try { translatePlaceholder(el) } catch (e) { /* skip bad host */ }
           }
         } catch (e) { /* skip bad hosts pass */ }
+        try {
+          if (root.matches?.(PORTAL_SLOT)) translatePortal(root)
+          for (const el of root.querySelectorAll(PORTAL_SLOT)) translatePortal(el)
+        } catch (e) { /* skip bad portal pass */ }
       } catch (e) { /* never abort the caller */ }
     }
 
@@ -270,6 +412,8 @@ export default {
         if (node.nodeType === 3) {
           const parent = node.parentElement
           if (parent && parent.closest(UNTOUCHED)) return
+          const portal = parent && parent.closest(PORTAL_SLOT)
+          if (portal) { translatePortal(portal); return }
           translateTextNode(node)
           return
         }
@@ -277,6 +421,9 @@ export default {
         // A placeholder host is itself in UNTOUCHED (its value must stay
         // verbatim), so translate its attributes before the host exclusion.
         if (node.matches?.(PLACEHOLDER_HOST)) translatePlaceholder(node)
+        if (node.matches?.(PORTAL_SLOT)) { translatePortal(node); return }
+        const insidePortal = node.closest?.(PORTAL_SLOT)
+        if (insidePortal) { translatePortal(insidePortal); return }
         if (node.closest?.(UNTOUCHED) || node.closest?.(SESSION_ROW)) return
         const textContent = node.textContent || ''
         if (node.closest?.(TRANSCRIPT) &&
@@ -295,6 +442,12 @@ export default {
         }
         for (const [el] of ownedAttrs) {
           if (el === node || (node.contains && node.contains(el))) ownedAttrs.delete(el)
+        }
+        for (const [group, entry] of ownedPortals) {
+          if (group === node || entry.container === node ||
+              (node.contains && (node.contains(group) || node.contains(entry.container)))) {
+            ownedPortals.delete(group)
+          }
         }
       } catch (e) { /* ignore */ }
     }
@@ -316,6 +469,10 @@ export default {
         }
       }
       ownedAttrs = new Map()
+      for (const [, entry] of ownedPortals) {
+        try { restorePortalEntry(entry) } catch (e) { /* skip bad portal */ }
+      }
+      ownedPortals = new Map()
     }
 
     // One mutation batch, replayed incrementally per record so a streamed
@@ -328,6 +485,8 @@ export default {
             if (record.type === 'characterData') {
               const node = record.target
               if (!node || node.nodeType !== 3) continue
+              const portal = node.parentElement?.closest?.(PORTAL_SLOT)
+              if (portal) { translatePortal(portal); continue }
               if (!owned.has(node)) {
                 if (!node.data) continue
                 const parent = node.parentElement
@@ -343,6 +502,9 @@ export default {
             } else if (record.type === 'childList') {
               for (const n of record.addedNodes) handleAddedNode(n)
               for (const n of record.removedNodes) pruneRemoved(n)
+              const target = record.target
+              const portal = target && target.nodeType === 1 ? target.closest?.(PORTAL_SLOT) : null
+              if (portal) translatePortal(portal)
             } else if (record.type === 'attributes') {
               if (PLACEHOLDER_ATTRS.includes(record.attributeName)) translatePlaceholder(record.target)
             }
@@ -390,6 +552,19 @@ export default {
         try {
           for (const el of body.querySelectorAll(PLACEHOLDER_HOST)) {
             try { translatePlaceholder(el) } catch (e) { /* skip bad host */ }
+          }
+        } catch (e) { /* ignore */ }
+        for (const group of Array.from(ownedPortals.keys())) {
+          try {
+            const entry = ownedPortals.get(group)
+            if (!entry) continue
+            if (!group.isConnected) { ownedPortals.delete(group); continue }
+            translatePortalGroup(group, entry.container)
+          } catch (e) { /* skip bad portal */ }
+        }
+        try {
+          for (const el of body.querySelectorAll(PORTAL_SLOT)) {
+            try { translatePortal(el) } catch (e) { /* skip bad portal */ }
           }
         } catch (e) { /* ignore */ }
       } catch (e) { /* sweep never throws */ } finally {
