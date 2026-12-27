@@ -1,7 +1,9 @@
 // Korean copy for the agent Voice settings page (에이전트 > <agent> > Voice) and
 // its agent-settings nav entries (Voice conversation / Speech to text / Text
-// to speech). Every English key below was harvested from the installed
-// desktop bundle's inline locale tables:
+// to speech), plus the voice-mode bar that renders outside that page: the
+// floating voice bar status line and its speech-failure slot, the composer's
+// voice controls and the sr-only live region. Every English key below was
+// harvested from the installed desktop bundle's inline locale tables:
 //   * onboarding-YRAubXpH.js: agentSettings (voiceGroups.*, voiceAdvancedDescription,
 //     stt*, voiceModeDescription, descriptions.voice) and voiceKinds ({ready,
 //     notReady, needs*, call*, autoOption, chatOption, howToUse...});
@@ -9,6 +11,13 @@
 //     advanced, settings.config.voiceShortcutHint*/desktopReadAloud*,
 //     settings.toolsets.needs*/nous*, skills.needsKeys, composer.voice*, and the
 //     fieldLabels/fieldDescriptions entries for voice.*, stt.*, tts.*;
+//   * browser-transport-*.js notifications.voice (speechFailed, speechKeyRejected,
+//     speechProviderUnknown, speechUnavailable, liveUnavailable, sayStopToEnd) and
+//     composer (hermesListening/Talking, announceListening/Talking, hermesMuted,
+//     hermesWorking, stopAnnouncement, voiceConversationEnded, dictation*,
+//     Listening/Speaking/Thinking/Transcribing/Muted, voiceSettings, End, Stop) —
+//     these are matched only inside VOICE_BAR containers (voice bar, composer
+//     conversation controls, live region), never page-wide;
 //   * hidden-agent-copy-*.js: agentSettings.voice ('Voice' page title).
 // The plugin rewrites whole trimmed text nodes in place and restores the exact
 // originals on dispose or when the locale leaves Korean.
@@ -215,6 +224,79 @@ export const MENU_LABELS = Object.freeze({
   "Voice conversation": "음성 대화",
 })
 
+// Voice-mode status lines and errors. These nodes render in portals/footers
+// outside the Voice settings page (the floating voice bar, the composer's
+// voice controls, the speech-failure slot and the sr-only live region),
+// so they are only matched inside the containers listed in VOICE_BAR.
+export const VOICE_BAR_LABELS = Object.freeze({
+  // notifications.voice — the no-voice case is exact, the provider-bearing
+  // ones are templated in VOICE_BAR_TEMPLATES.
+  "Can't speak replies: no voice is set up for this agent. Replies stay in the chat.": "음성 답변을 내보낼 수 없어요: 이 에이전트에 설정된 음성이 없어요. 답변은 대화에 그대로 남아요.",
+  "the voice provider": "음성 제공자",
+  // composer — announcements and voice-bar statuses.
+  "Dictation added to your message": "받아쓴 내용을 메시지에 추가했어요",
+  "Dictation canceled": "받아쓰기를 취소했어요",
+  "Dictation started": "받아쓰기를 시작했어요",
+  "End": "끝내기",
+  "Hermes is working": "Hermes가 작업 중이에요",
+  "Listening": "듣는 중",
+  "Muted": "음소거됨",
+  "Speaking": "말하는 중",
+  "Stop": "중지",
+  "Stopped": "멈췄어요",
+  "Thinking": "생각 중",
+  "Transcribing": "받아쓰는 중",
+  "Voice conversation ended": "음성 대화가 끝났어요",
+  "Voice settings": "음성 설정"
+})
+
+// Korean subject particle for a name that is followed by a predicate: 이 after
+// a final consonant (받침), 가 after a vowel. Latin names follow their Korean
+// reading (엘/엠/엔 end in a consonant) and so do the digits 영/일/삼/육/칠/팔.
+// Anything else (punctuation, symbols, emoji) takes 가.
+const LATIN_FINAL = new Set(['l', 'm', 'n'])
+const DIGIT_FINAL = new Set(['0', '1', '3', '6', '7', '8'])
+
+export function subjectParticle(name) {
+  const s = (name || '').trim()
+  const ch = s ? Array.from(s).pop() : ''
+  if (!ch) return '가'
+  const code = ch.codePointAt(0)
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 0 ? '가' : '이'
+  if (/^[A-Za-z]$/.test(ch)) return LATIN_FINAL.has(ch.toLowerCase()) ? '이' : '가'
+  if (/^[0-9]$/.test(ch)) return DIGIT_FINAL.has(ch) ? '이' : '가'
+  return '가'
+}
+
+function withSubject(name) {
+  const n = (name || '').trim()
+  return `${n}${subjectParticle(n)}`
+}
+
+const VOICE_BAR_PROVIDERS = new Map([['the voice provider', '음성 제공자']])
+function voiceBarProvider(name) {
+  return VOICE_BAR_PROVIDERS.get(name) || name
+}
+
+// Named voice-bar statuses: the captured agent name is kept verbatim and gets
+// the proper 이/가 particle, never the '이(가)' placeholder.
+const VOICE_STATUS_NAMES = [
+  { re: /^(.{1,80}) is listening…$/, format: m => `${withSubject(m[1])} 듣고 있어요…` },
+  { re: /^(.{1,80}) is talking…$/, format: m => `${withSubject(m[1])} 말하고 있어요…` },
+  { re: /^(.{1,80}) is listening$/, format: m => `${withSubject(m[1])} 듣고 있어요` },
+  { re: /^(.{1,80}) is talking$/, format: m => `${withSubject(m[1])} 말하고 있어요` },
+  { re: /^(.{1,80}) is muted$/, format: m => `${withSubject(m[1])} 음소거됐어요` }
+]
+
+// Order matters: speech errors first (they contain the provider name).
+export const VOICE_BAR_TEMPLATES = [
+  { re: /^Can't speak replies: (.+) failed\. Replies stay in the chat; check Settings > Voice\.$/, format: m => `음성 답변을 내보낼 수 없어요: ${voiceBarProvider(m[1])} 실패. 답변은 대화에 그대로 남고, 설정 > 음성에서 확인해요.` },
+  { re: /^Can't speak replies: (.+) rejected the key\. Fix it in Settings > Voice\.$/, format: m => `음성 답변을 내보낼 수 없어요: ${withSubject(voiceBarProvider(m[1]))} 키를 거부했어요. 설정 > 음성에서 키를 고쳐요.` },
+  ...VOICE_STATUS_NAMES,
+  { re: /^Say "(.{1,80})" to end the voice chat\.$/, format: m => `"${m[1]}"라고 말하면 음성 대화가 끝나요.` },
+  { re: /^Live voice chat is not available: (.+)\. Using speech-to-text instead\.$/, format: m => `실시간 음성 대화를 사용할 수 없어요: ${m[1]}. 대신 음성 인식을 사용해요.` }
+]
+
 export const SWEEP_INTERVAL_MS = 1500
 
 const PROVIDER_KO = new Map([['Local Whisper', '로컬 Whisper']])
@@ -267,6 +349,7 @@ export const TEMPLATES = [
 const PAGE = new Map(Object.entries(PAGE_LABELS))
 const GLOBAL = new Map(Object.entries(GLOBAL_LABELS))
 const MENU = new Map(Object.entries(MENU_LABELS))
+const VOICE_BAR_MAP = new Map(Object.entries(VOICE_BAR_LABELS))
 
 const SHOW_TEXT = 4 // NodeFilter.SHOW_TEXT
 
@@ -287,6 +370,20 @@ const BREADCRUMB = '.portal-page-breadcrumb, nav[aria-label*="readcrumb" i], [ar
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role="heading"]'
 // The agent-settings left navigation column (classic layout).
 const AGENT_NAV = '.agent-settings-navigation, [class*="agent-settings-nav"], [data-slot*="agent-settings-nav"]'
+// Voice-mode UI rendered outside the Voice settings page: the floating voice
+// bar (status line + speech-failure slot), the composer's voice controls and
+// the sr-only live region the same statuses are announced in. A text node is
+// only translated for the voice-bar vocabulary inside these containers.
+const VOICE_BAR = [
+  '[data-slot="portal-voice-strip"]',
+  '[data-slot="portal-voice-status"]',
+  '[data-slot="voice-speech-failure"]',
+  '[data-slot="voice-speech-failure-settings"]',
+  '[data-slot="composer-conversation-controls"]',
+  '[data-slot="portal-composer-live-region"]',
+  '.portal-voice-strip',
+  '.portal-voice-status'
+].join(', ')
 
 // Whole-text markers that only the agent Voice page renders (English and the
 // Korean this plugin writes back), used to find the page container.
@@ -301,8 +398,13 @@ const ANCHOR_TEXTS = new Set([
 ])
 
 const TEMPLATE_HINT = /^(?:Next call: |Needs: |Sign in with |Automatic|The call button |Auto — |Calls use live voice )/
+// Cheap pre-filter for the voice-bar vocabulary (errors, announcements,
+// statuses). Whether a node may actually be translated is decided by its
+// container (VOICE_BAR), never by the text alone.
+const VOICE_BAR_HINT = /^(?:Can't speak replies: |Say "|Live voice chat is not available: |(?:Hermes is working|Stopped|Voice conversation ended|Dictation (?:started|added to your message|canceled)|Thinking|Transcribing|Listening|Speaking|Muted|End|Stop|Voice settings)$|.{1,80} is (?:listening|talking|muted)(?:…)?$)/
 function mightMatch(core) {
-  return PAGE.has(core) || GLOBAL.has(core) || MENU.has(core) || TEMPLATE_HINT.test(core) ||
+  return PAGE.has(core) || GLOBAL.has(core) || MENU.has(core) || VOICE_BAR_MAP.has(core) ||
+    TEMPLATE_HINT.test(core) || VOICE_BAR_HINT.test(core) ||
     core.includes(' sign-in: ') || core.includes(' API key: ') ||
     core.endsWith(' API key only') || core.includes(' has no sign-in option: ') ||
     core.includes(' isn\u2019t ready for this agent yet.')
@@ -333,10 +435,24 @@ function lookupGlobal(core) {
   return templateKorean(core, true)
 }
 
+function lookupVoiceBar(core) {
+  const exact = VOICE_BAR_MAP.get(core)
+  if (exact && exact !== core) return exact
+  for (const t of VOICE_BAR_TEMPLATES) {
+    let m
+    try { m = t.re.exec(core) } catch (e) { continue }
+    if (!m) continue
+    let out
+    try { out = t.format(m) } catch (e) { continue }
+    if (out && out !== core) return out
+  }
+  return null
+}
+
 export default {
   id: 'ko-voice-settings',
   name: '에이전트 음성 설정 (한국어)',
-  description: '한국어에서 에이전트 설정의 Voice 페이지(제목, 설명, 섹션, 제공자 카드, 상태 배지, 버튼, 드롭다운 옵션, 필드 라벨·설명)와 에이전트 설정 왼쪽 메뉴의 Voice conversation, Speech to text, Text to speech 항목을 번역합니다.',
+  description: '한국어에서 에이전트 설정의 Voice 페이지(제목, 설명, 섹션, 제공자 카드, 상태 배지, 버튼, 드롭다운 옵션, 필드 라벨·설명)와 에이전트 설정 왼쪽 메뉴의 Voice conversation, Speech to text, Text to speech 항목, 그리고 음성 모드 바·작성창의 음성 상태 줄(듣고/말하고 있어요, 음소거)과 음성 답변 실패 안내(제공자 이름 유지), 받아쓰기/종료 안내를 번역합니다.',
   defaultEnabled: true,
   register(ctx) {
     const { body, documentElement } = document
@@ -368,6 +484,11 @@ export default {
       try { return !!container && container.isConnected && container.contains(el) } catch (e) { return false }
     }
 
+    // Voice bar / composer voice controls / live region (portal or footer).
+    function inVoiceBar(el) {
+      try { return !!el && el.nodeType === 1 && !!el.closest(VOICE_BAR) } catch (e) { return false }
+    }
+
     function inNavRow(el) {
       try {
         if (!el) return false
@@ -387,6 +508,12 @@ export default {
     }
 
     function koreanFor(parent, core) {
+      // The voice bar is its own portal/footer; its vocabulary is matched
+      // first so a bar docked inside the page container still translates.
+      if (inVoiceBar(parent)) {
+        const bar = lookupVoiceBar(core)
+        if (bar && bar !== core) return bar
+      }
       if (inPage(parent)) {
         const ko = PAGE.get(core) || MENU.get(core)
         if (ko && ko !== core) return ko
@@ -541,6 +668,28 @@ export default {
       } catch (e) { /* ignore */ }
     }
 
+    // Voice bar / composer voice controls / live region. Same shape as
+    // walkPortals, with its own vocabulary (VOICE_BAR_LABELS + templates).
+    function walkVoiceBars(scope) {
+      try {
+        const list = []
+        if (scope && scope.nodeType === 1) {
+          // A node added inside an existing bar container is walked as is.
+          if ((scope.matches && scope.matches(VOICE_BAR)) ||
+              (scope.closest && scope.closest(VOICE_BAR))) list.push(scope)
+          if (scope.querySelectorAll) for (const el of scope.querySelectorAll(VOICE_BAR)) list.push(el)
+        } else {
+          for (const el of body.querySelectorAll(VOICE_BAR)) list.push(el)
+        }
+        for (const el of list) {
+          try {
+            if (el.closest(TRANSCRIPT) || el.closest(SESSION_ROW) || el.closest(UNTOUCHED)) continue
+            walkInto(el)
+          } catch (e) { /* skip bad voice bar */ }
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     // ---------- restore ----------
     function restoreAll() {
       for (const [node, edit] of owned) {
@@ -575,6 +724,7 @@ export default {
         if (inPage(el) || (container && el.contains(container))) { walkInto(el); return }
         if (el.closest(UNTOUCHED) || el.closest(TRANSCRIPT) || el.closest(SESSION_ROW)) return
         if (el.matches(PORTAL) || (el.querySelector && el.querySelector(PORTAL))) walkPortals(el)
+        if (el.matches(VOICE_BAR) || el.closest(VOICE_BAR) || (el.querySelector && el.querySelector(VOICE_BAR))) walkVoiceBars(el)
         if (el.matches(NAV_ROW) || (el.querySelector && el.querySelector(NAV_ROW))) walkMenu(el)
       } catch (e) { /* skip bad added node */ }
     }
@@ -635,6 +785,7 @@ export default {
         }
         walkMenu()
         walkPortals()
+        walkVoiceBars()
       } catch (e) { /* sweep never throws */ } finally {
         try { observer.takeRecords() } catch (e) { /* ignore */ }
       }
@@ -656,6 +807,7 @@ export default {
         if (container) walkInto(container)
         walkMenu()
         walkPortals()
+        walkVoiceBars()
       } catch (e) { /* ignore */ }
     }
 
