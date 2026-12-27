@@ -1,8 +1,8 @@
-# 헤르메스 한글 — Hermes Agent 데스크톱 한국어 UI 오버레이 (한글화)
+# Hermes Agent Desktop 한국어 언어팩 (헤르메스 한글 패치 · 한글화)
 
-Hermes Agent 데스크톱 앱 헤르메스 한글화 패키지. Korean UI overlay / Korean localization for the Hermes Agent desktop app — one YAML locale overlay + a set of small desktop plugins.
+Hermes Agent Desktop 한국어 언어팩(헤르메스 한글 패치 · 한글화). 헤르메스 한글·한글화로 메뉴, 연결, 설정, 대화 화면을 바꿔 줍니다. Korean UI patch · Korean language pack · Korean localization for Hermes Desktop.
 
-검색어: 헤르메스 한글 · 헤르메스 한글화 · 헤르메스 한국어 · Hermes 한글 · Hermes 한글화 · Hermes 한국어 · Hermes Korean · Hermes Korean localization · Hermes Korean UI · Hermes Korean language pack · Hermes Agent 한글 패치 · Hermes Desktop Korean · hermes-desktop-korean · 한국어 언어팩 · 한국어 UI 패치.
+검색어: 헤르메스 한글 · 헤르메스 한글화 · 헤르메스 한국어 · 한국어 언어팩 · Hermes 한글 · Hermes 한글화 · Hermes 한국어 · Hermes Korean · Hermes Korean localization · Hermes Korean UI · Hermes Korean language pack · Hermes Agent 한글 패치 · Hermes Desktop Korean · hermes-desktop-korean · 한국어 UI 패치.
 
 Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하지 않습니다. 이 저장소는 앱을 수정하지 않고, 앱이 읽는 로캘 오버레이 파일 하나(`locales/ko.desktop.yaml`)와 앱이 직접 읽지 못하는 나머지 문구를 화면에서 바꿔 주는 데스크톱 플러그인들(`desktop-plugins/ko-*`)로 한국어 UI를 적용합니다.
 
@@ -36,6 +36,7 @@ Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하�
 | `ko-voice-settings` | 에이전트 음성(Voice) 설정 페이지와 음성 관련 설정 메뉴 |
 | `ko-settings-pages` | 설정 일반·게이트웨이, 온보딩·첫 실행 안내, 자동 시작 안내, 기기 설정 |
 | `ko-lib-dialogs` | 라이브러리 모음, 대화상자, 디자인 시스템 안내, 상태 표시 문구 |
+| `ko-market` | Hermes 마켓 페이지와 에이전트 플러그인 페이지의 정적 문구 |
 
 앱 자체에 원래 한국어가 들어 있는 부분은 그대로 두고, 영어로만 표시되던 문구를 한국어로 바꾸는 방식입니다.
 
@@ -131,6 +132,7 @@ git clone https://github.com/AI-Together-Lab/hermes-desktop-korean.git && bash h
 hermes-desktop-korean/
 ├─ locales/
 │  └─ ko.desktop.yaml          # 로캘 오버레이 (약 371KB) — 앱의 영어 키를 한국어로 덮어씀
+├─ docs/screenshots/           # README에 넣은 실행 화면 캡처
 ├─ desktop-plugins/            # 앱이 자동으로 읽는 데스크톱 플러그인 (각 폴더에 plugin.js)
 │  ├─ ko-agent-profile/
 │  ├─ ko-app-misc/
@@ -138,6 +140,7 @@ hermes-desktop-korean/
 │  ├─ ko-connections/
 │  ├─ ko-data-main/
 │  ├─ ko-lib-dialogs/
+│  ├─ ko-market/
 │  ├─ ko-model-switch-warning/
 │  ├─ ko-settings-home/
 │  ├─ ko-settings-pages/
