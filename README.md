@@ -1,6 +1,6 @@
-# Hermes Agent 데스크톱 한국어 UI 오버레이
+# 헤르메스 한글 — Hermes Agent 데스크톱 한국어 UI 오버레이 (한글화)
 
-Korean UI overlay for the Hermes Agent desktop app — one YAML locale overlay + a set of small desktop plugins.
+Hermes Agent 데스크톱 앱 헤르메스 한글화 패키지. Korean UI overlay / Korean localization for the Hermes Agent desktop app — one YAML locale overlay + a set of small desktop plugins.
 
 Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하지 않습니다. 이 저장소는 앱을 수정하지 않고, 앱이 읽는 로캘 오버레이 파일 하나(`locales/ko.desktop.yaml`)와 앱이 직접 읽지 못하는 나머지 문구를 화면에서 바꿔 주는 데스크톱 플러그인들(`desktop-plugins/ko-*`)로 한국어 UI를 적용합니다.
 
