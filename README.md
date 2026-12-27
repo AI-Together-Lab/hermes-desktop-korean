@@ -18,7 +18,7 @@ Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하�
 
 ### 설정 화면
 
-![설정 화면 — 설정 > 키보드 단축키 페이지의 항목과 설명이 한국어로 표시됨](docs/screenshots/settings.png)
+![설정 화면 — 설정 홈의 검색, 안내 배너, 계정 및 데이터·모델·화면과 알림 구역이 한국어로 표시됨](docs/screenshots/settings.png)
 
 ## 번역 범위
 
