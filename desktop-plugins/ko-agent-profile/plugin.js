@@ -11,6 +11,36 @@ const HEADER_TEXTS = ['Who it is', 'How it thinks', 'What it can use', 'How it w
 const HEADER_SET = new Set(HEADER_TEXTS)
 const HEADER_HINT = /Who it is|How it thinks|What it can use|How it works on its own/u
 
+// Current Profiles page (the agent directory). The page container carries
+// .agent-directory, the lists live in .agent-directory-sections, and each
+// list is a <section data-slot="portal-section"> whose h2 is its heading.
+// Those anchors exist only on this page.
+const DIRECTORY_SCOPE = '.agent-directory'
+const DIRECTORY_SECTIONS = '.agent-directory-sections'
+const SECTION_SLOT = '[data-slot="portal-section"]'
+const SECTION_HEAD = '[data-slot="portal-section-head"]'
+const DIRECTORY_ANCHORS = new Set(['Your agents', 'All agents'])
+const DIRECTORY_HINT = /Your agents|All agents|AI accounts & keys|Shared by all your agents\. Managed in Settings\./u
+
+// Fallback when no page scope can be found: the document body is accepted,
+// but only these exact directory strings (and the composite device suffix)
+// may be rewritten. Generic labels stay off in this mode.
+const DIRECTORY_LABELS = new Map([
+  ['Your agents', '내 에이전트'],
+  ['All agents', '모든 에이전트'],
+  ['AI accounts & keys', 'AI 계정 및 키'],
+  ['Shared by all your agents. Managed in Settings.', '모든 에이전트가 함께 씁니다. 설정에서 관리해요.'],
+  ['Open in Settings', '설정에서 열기'],
+  ['Default · This device', '기본 · 이 기기'],
+  ['기본 · This device', '기본 · 이 기기']
+])
+
+// Agent card subtitle: `${defaultBadge} · ${gateway}`. The default badge is
+// already Korean via the locale overlay and "This device" is owned globally
+// by ko-app-misc, but the composite arrives as one text node. Rewrite only
+// the device suffix and keep whatever sits before the separator verbatim.
+const DEVICE_SUFFIX = /^(.{1,120}) · This device$/u
+
 // Chat transcript / message bubbles are out of bounds even when they happen
 // to sit inside the page container (a profile page can embed a chat preview).
 const TRANSCRIPT = '[data-slot="thread"], [role="log"], [data-message-id], .aui-thread, .aui-message'
@@ -46,6 +76,14 @@ const LABELS = new Map([
   ['Usage', '사용량'],
   ['AI providers & keys', 'AI 제공자 및 키'],
   ['Shared by all your agents', '모든 에이전트가 함께 사용해요'],
+  // Current Profiles (agent directory) page — hardcoded in directory-*.js.
+  ['Your agents', '내 에이전트'],
+  ['All agents', '모든 에이전트'],
+  ['AI accounts & keys', 'AI 계정 및 키'],
+  ['Shared by all your agents. Managed in Settings.',
+    '모든 에이전트가 함께 씁니다. 설정에서 관리해요.'],
+  ['Default · This device', '기본 · 이 기기'],
+  ['기본 · This device', '기본 · 이 기기'],
   ['Open in Settings', '설정에서 열기'],
   ['More settings', '설정 더 보기'],
   ['No models are available yet.', '아직 사용할 수 있는 모델이 없어요.'],
@@ -122,6 +160,7 @@ const LABELS = new Map([
 // Values that mix a number with a word. Anchored so a bare number, a model
 // name or a path is never rewritten, and the number itself is preserved.
 const TEMPLATES = [
+  [DEVICE_SUFFIX, m => `${m[1]} · 이 기기`],
   [/^([\d.,]+[KMB]?) tokens?$/u, m => `${m[1]} 토큰`],
   [/^(\d+) of (\d+) on$/u, m => `${m[2]}개 중 ${m[1]}개 사용`],
   [/^(\d+) routines?$/u, m => `루틴 ${m[1]}개`],
@@ -140,7 +179,14 @@ const PHRASES = [
   [/^Delete (.+)\?$/u, m => `${m[1]} 삭제할까요?`]
 ]
 
-function koreanFor(text) {
+function koreanFor(text, restricted = false) {
+  if (restricted) {
+    const exactDirectory = DIRECTORY_LABELS.get(text)
+    if (exactDirectory) return exactDirectory
+    const device = DEVICE_SUFFIX.exec(text)
+    if (device) return `${device[1]} · 이 기기`
+    return null
+  }
   const exact = LABELS.get(text)
   if (exact) return exact
   for (const [re, to] of TEMPLATES) {
@@ -155,10 +201,10 @@ function koreanFor(text) {
 }
 
 // Keep the node's surrounding whitespace exactly as the app laid it out.
-function koreanData(data) {
+function koreanData(data, restricted = false) {
   const core = data.trim()
   if (!core) return null
-  const korean = koreanFor(core)
+  const korean = koreanFor(core, restricted)
   if (!korean || korean === core) return null
   const start = data.indexOf(core)
   return data.slice(0, start) + korean + data.slice(start + core.length)
@@ -183,6 +229,7 @@ export default {
     const isKorean = () => /^ko(?:-|$)/i.test(documentElement.lang)
 
     let container = null
+    let restricted = false
     let owned = new Map()
     let active = false
 
@@ -207,7 +254,7 @@ export default {
       return style.overflowY === 'auto' || style.overflowY === 'scroll'
     }
 
-    function locate() {
+    function locateLegacy() {
       // Start from a real section heading, then climb to the nearest ancestor
       // that holds two or more of them. Never accept body/html/root.
       let anchor = null
@@ -240,6 +287,46 @@ export default {
       return null
     }
 
+    function locateDirectory() {
+      // Current Profiles page: the AgentDirectory container. Its class is
+      // unique to this screen; require one of its English strings inside so
+      // an empty shell is not mistaken for a loaded page.
+      for (const el of body.querySelectorAll(DIRECTORY_SCOPE)) {
+        if (inTranscript(el)) continue
+        const text = el.textContent
+        if (text && text.length < 200000 && DIRECTORY_HINT.test(text)) return el
+      }
+      // Wrapper missing: climb from a "Your agents" / "All agents" section
+      // heading to its list container instead.
+      for (const section of body.querySelectorAll(SECTION_SLOT)) {
+        if (inTranscript(section)) continue
+        const heading = section.querySelector(`${SECTION_HEAD} h2, ${SECTION_HEAD} h3`) ||
+          section.querySelector('h2, h3')
+        const title = heading?.textContent?.trim()
+        if (!title || !DIRECTORY_ANCHORS.has(title)) continue
+        let scope = section.parentElement
+        for (let depth = 0; depth < 6 && scope && scope !== body; depth++, scope = scope.parentElement) {
+          if (scope === documentElement) break
+          if (scope.matches?.(DIRECTORY_SECTIONS) || scope.matches?.(DIRECTORY_SCOPE)) return scope
+          if (scope.querySelectorAll(SECTION_SLOT).length >= 2 &&
+              scope.querySelectorAll('*').length <= 4000) return scope
+        }
+        if (section.parentElement && section.parentElement !== body) return section.parentElement
+      }
+      return null
+    }
+
+    function locate() {
+      const directory = locateDirectory()
+      if (directory) return { page: directory, restricted: false }
+      const legacy = locateLegacy()
+      if (legacy) return { page: legacy, restricted: false }
+      // Last resort: accept the document body, but translate only the exact
+      // directory strings in DIRECTORY_LABELS (see `restricted`).
+      if (DIRECTORY_HINT.test(body.textContent || '')) return { page: body, restricted: true }
+      return { page: null, restricted: false }
+    }
+
     // Restore every edit this plugin still owns, except the ones `next` keeps
     // verbatim. A node the app has since rewritten is dropped, not clobbered.
     function restore(next) {
@@ -267,7 +354,7 @@ export default {
           }
           owned.delete(node)
         }
-        const korean = koreanData(node.data)
+        const korean = koreanData(node.data, restricted)
         if (korean) next.set(node, { english: node.data, korean })
       }
       restore(next)
@@ -278,13 +365,25 @@ export default {
       changes.takeRecords()
     }
 
+    function currentScope() {
+      if (container && container.isConnected) {
+        if (!restricted || container !== body) return { page: container, restricted }
+        // Body fallback: try to upgrade to a real container, otherwise stay.
+        const directory = locateDirectory() || locateLegacy()
+        if (directory) return { page: directory, restricted: false }
+        return { page: body, restricted: true }
+      }
+      return locate()
+    }
+
     function sync() {
       if (!isKorean()) return
-      const page = container && container.isConnected ? container : locate()
-      if (page !== container) {
+      const next = currentScope()
+      if (next.page !== container || next.restricted !== restricted) {
         changes.disconnect()
         restore()
-        container = page
+        container = next.page
+        restricted = next.restricted
         if (container) {
           // Narrow scope: page subtree only, never the document or transcript.
           changes.observe(container, { childList: true, subtree: true, characterData: true })
@@ -309,15 +408,18 @@ export default {
           if (node.nodeType !== 1) continue
           if (!container) {
             const text = node.textContent
-            if (text && text.length < 20000 && HEADER_HINT.test(text)) {
+            if (text && text.length < 20000 &&
+                (HEADER_HINT.test(text) || DIRECTORY_HINT.test(text))) {
               sync()
               return
             }
             continue
           }
           // A subtree that could hold a heading re-entered the page.
-          if (node.matches?.('h1,h2,h3,h4,h5,[role="heading"]') || node.querySelector?.('h1,h2,h3,h4,h5,[role="heading"]')) {
-            if (HEADER_HINT.test(node.textContent ?? '')) {
+          if (node.matches?.('h1,h2,h3,h4,h5,[role="heading"],[data-slot="portal-section"]') ||
+              node.querySelector?.('h1,h2,h3,h4,h5,[role="heading"],[data-slot="portal-section"]')) {
+            const text = node.textContent ?? ''
+            if (HEADER_HINT.test(text) || DIRECTORY_HINT.test(text)) {
               sync()
               return
             }
@@ -334,6 +436,7 @@ export default {
       for (const [node, edit] of owned) if (node.data === edit.korean) node.data = edit.english
       owned = new Map()
       container = null
+      restricted = false
     }
 
     function start() {
