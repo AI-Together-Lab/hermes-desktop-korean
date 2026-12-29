@@ -4,7 +4,7 @@ Hermes Agent Desktop 한국어 언어팩(헤르메스 한글 패치 · 한글화
 
 검색어: 헤르메스 한글 · 헤르메스 한글화 · 헤르메스 한국어 · 한국어 언어팩 · Hermes 한글 · Hermes 한글화 · Hermes 한국어 · Hermes Korean · Hermes Korean localization · Hermes Korean UI · Hermes Korean language pack · Hermes Agent 한글 패치 · Hermes Desktop Korean · hermes-desktop-korean · 한국어 UI 패치.
 
-현재 버전: **v1.0.0** (2026-12-28) · 변경 기록은 [CHANGELOG.md](CHANGELOG.md) 참조.
+현재 버전: **v1.0.0** (2026-12-28) · [릴리스 v1.0.0 및 설치 파일(zip)](https://github.com/AI-Together-Lab/hermes-desktop-korean/releases/tag/v1.0.0) · [전체 릴리스 목록](https://github.com/AI-Together-Lab/hermes-desktop-korean/releases) · [변경 기록](CHANGELOG.md)
 
 Hermes Agent 데스크톱 앱은 아직 한국어 인터페이스를 지원하지 않습니다. 이 저장소는 앱을 수정하지 않고, 앱이 읽는 로캘 오버레이 파일 하나(`locales/ko.desktop.yaml`)와 앱이 직접 읽지 못하는 나머지 문구를 화면에서 바꿔 주는 데스크톱 플러그인들(`desktop-plugins/ko-*`)로 한국어 UI를 적용합니다.
 
